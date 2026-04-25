@@ -1,0 +1,7 @@
+.env
+output/
+*.pdf
+*.docx
+*.log
+__pycache__/
+*.pyc

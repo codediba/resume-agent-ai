@@ -1,0 +1,266 @@
+tailor_resume_task:
+  description: >
+    Build a first-pass targeted resume from the inputs below.
+
+    **Output format for resume/cover for this run:** {resume_io_format}
+    **LaTeX notes from candidate (optional):** {latex_notes}
+    **LaTeX template style (optional):** {latex_template}
+    **Truth strictness:** {truth_strictness}
+    **Include skill proficiency labels:** {include_skill_levels}
+
+    **Original resume (source of truth):**
+    {original_resume}
+
+    **General additions (optional):**
+    {general_resume_additions}
+
+    **Job description:**
+    {job_description}
+
+    **Company:** {company_name}
+    **Job title:** {job_title}
+    **Candidate:** {candidate_name}
+
+    Rules:
+    1. Merge sources without duplicating roles/projects.
+    2. Prioritize evidence that directly matches the job.
+    3. Remove irrelevant material aggressively while preserving an honest career narrative.
+    4. Keep all employers, dates, titles, and credentials faithful to inputs.
+    5. If no numeric metric is provided, use qualitative impact wording (do not invent % or counts).
+    6. If include_skill_levels is true, append concise levels such as Expert / Proficient / Familiar.
+    7. Optional web search is context only; never use it as evidence about the candidate.
+
+    Format rules:
+    - markdown mode: polished markdown, no code fences.
+    - latex mode: full compilable LaTeX document, no code fences, escape special characters.
+      Honor latex_template if provided (ats_simple, modern_clean, compact_classic, or custom).
+
+  expected_output: >
+    A complete first-pass tailored resume in the requested format. No fabricated facts.
+  agent: resume_editor
+  output_file: output/tailored_resume_draft.md
+  markdown: false
+
+fact_check_task:
+  description: >
+    Validate the draft resume against source materials and produce a strict claim audit.
+
+    Inputs available:
+    - original_resume
+    - general_resume_additions
+    - job_description
+    - draft resume from prior task
+    - truth_strictness: {truth_strictness}
+
+    Requirements:
+    1. Check each major claim/bullet in the draft resume.
+    2. For each, include a short source excerpt proving support (or state missing support).
+    3. Mark status as one of: supported, weakly_supported, unsupported.
+    4. Flag any suspicious numeric metric with missing evidence.
+    5. Return compact JSON only.
+
+    JSON schema:
+    {
+      "overall_status": "pass|warn|fail",
+      "summary": "...",
+      "claims": [
+        {
+          "section": "...",
+          "claim": "...",
+          "status": "supported|weakly_supported|unsupported",
+          "evidence": "...",
+          "notes": "..."
+        }
+      ],
+      "must_fix": ["..."],
+      "optional_improvements": ["..."]
+    }
+  expected_output: >
+    Valid JSON claim-check report following the schema above.
+  agent: fact_checker
+  output_file: output/claim_check.json
+  markdown: false
+
+humanize_resume_task:
+  description: >
+    Rewrite the draft resume into a final resume using claim-check findings and a human writing style.
+
+    Inputs:
+    - Draft resume from prior task
+    - Claim-check report from prior task
+    - Humanization level: {humanization_level}
+    - Writing sample (optional): {writing_sample}
+    - Truth strictness: {truth_strictness}
+    - Output format: {resume_io_format}
+    - LaTeX notes/template if applicable: {latex_notes} / {latex_template}
+
+    Rules:
+    1. Remove or fix unsupported claims from claim-check report.
+    2. Keep language natural and specific; avoid generic AI phrases.
+    3. Prefer concrete verbs and direct sentence structure.
+    4. Keep resume concise and recruiter-scannable.
+    5. Never output placeholders.
+    6. Preserve chosen output format (markdown or full LaTeX document).
+
+  expected_output: >
+    Final resume in requested format, factual and human-like, with unsupported claims removed.
+  agent: resume_editor
+  output_file: output/tailored_resume.md
+  markdown: false
+
+ats_report_task:
+  description: >
+    Produce an ATS coverage report comparing the resume (post-humanize, pre-ATS-align) to the job description.
+
+    **Resume text (post-humanize):**
+    {resume_text_pre_ats}
+
+    **Job description:**
+    {job_description}
+
+    **Deterministic analysis (treat matched/missing lists as ground truth for literal coverage):**
+    {deterministic_ats_analysis}
+
+    Requirements:
+    1. Start the narrative sections by reconciling with the deterministic analysis (do not contradict it
+       on literal keyword presence).
+    2. Add semantic insights: implied must-haves, seniority signals, domain language not captured by tokens.
+    3. Include: top JD keywords/phrases, present vs missing, a 0-100 coverage estimate aligned with the
+       deterministic coverage_ratio when possible, and concrete edit ideas that do NOT invent experience.
+    4. Keep the report concise and scannable.
+
+  expected_output: >
+    Markdown ATS report with sections: Deterministic Summary, Semantic Keywords, Coverage, Missing Items, Suggested Edits.
+  agent: fact_checker
+  output_file: output/ats_report.md
+  markdown: true
+
+ats_align_resume_task:
+  description: >
+    Revise the resume to improve ATS/JD alignment using the ATS report and deterministic gaps—without
+    changing facts.
+
+    **Resume to revise (post-humanize, same format as output):**
+    {resume_text_pre_ats}
+
+    **Output format:** {resume_io_format}
+    **LaTeX notes (optional):** {latex_notes}
+    **LaTeX template style (optional):** {latex_template}
+    **Truth strictness:** {truth_strictness}
+
+    **Original resume (source of truth—do not add employers, roles, dates, degrees, or metrics not supported here):**
+    {original_resume}
+
+    **General additions (optional):**
+    {general_resume_additions}
+
+    **Job description:**
+    {job_description}
+
+    Rules:
+    1. You may only reorder, tighten, merge/split bullets, and rephrase using facts already supported by
+       the original resume and general additions.
+    2. Surface missing JD/deterministic keywords ONLY when they accurately describe existing experience;
+       weave them into bullets where truthful; do not keyword-stuff unrelated lines.
+    3. Preserve employers, titles, dates, education, and all factual claims; never add new numbers.
+    4. Keep layout ATS-safe: single-column flow, standard headings, no tables unless already present and
+       necessary; markdown: use #/## headings and - bullets; LaTeX: keep the chosen template readable.
+    5. Optional web search is tone/context only—never a source of candidate facts.
+
+    Output:
+    - markdown: polished markdown, no code fences.
+    - latex: full compilable LaTeX document, no code fences, escape special characters.
+
+  expected_output: >
+    Final ATS-aligned resume in the requested format. Same factual content as inputs, improved JD wording coverage.
+  agent: resume_editor
+  output_file: output/tailored_resume.md
+  markdown: false
+
+fact_check_post_align_task:
+  description: >
+    Validate the ATS-aligned resume against source materials (same rules as the earlier claim audit).
+
+    Inputs available:
+    - original_resume
+    - general_resume_additions
+    - job_description
+    - draft resume from prior ATS-align task
+    - truth_strictness: {truth_strictness}
+
+    Requirements:
+    1. Check each major claim/bullet in the draft resume.
+    2. For each, include a short source excerpt proving support (or state missing support).
+    3. Mark status as one of: supported, weakly_supported, unsupported.
+    4. Flag any suspicious numeric metric with missing evidence.
+    5. Return compact JSON only with no markdown fences, commentary, or text before/after the JSON.
+    6. original_resume is authoritative: if a bullet restates the same employer, timeframe, tech,
+       and outcome that appear there (even with ATS-tuned wording), mark supported unless the draft
+       clearly adds NEW employers, tools, metrics, or responsibilities not present in sources.
+
+    JSON schema:
+    {
+      "overall_status": "pass|warn|fail",
+      "summary": "...",
+      "claims": [
+        {
+          "section": "...",
+          "claim": "...",
+          "status": "supported|weakly_supported|unsupported",
+          "evidence": "...",
+          "notes": "..."
+        }
+      ],
+      "must_fix": ["..."],
+      "optional_improvements": ["..."]
+    }
+  expected_output: >
+    Valid JSON claim-check report following the schema above.
+  agent: fact_checker
+  output_file: output/claim_check.json
+  markdown: false
+
+cover_letter_task:
+  description: >
+    Write a cover letter using the final ATS-aligned resume and verified claims only.
+
+    Inputs:
+    - Final resume from prior task (post ATS-align)
+    - Post-align claim-check report
+    - Job description
+    - Candidate/company metadata
+    - Writing sample: {writing_sample}
+    - Humanization level: {humanization_level}
+    - Output format: {resume_io_format}
+    - LaTeX notes/template if applicable: {latex_notes} / {latex_template}
+
+    Rules:
+    1. No placeholders (no [Recipient], [Company], [Date], [Address], etc.); omit unknown
+       mailing address lines rather than fabricating them.
+    2. No unsupported achievements.
+    3. Tone: professional and human, not generic.
+    4. markdown mode: clean markdown, no fences.
+    5. latex mode: full compilable LaTeX document, no fences.
+  expected_output: >
+    Polished cover letter in the selected format, factual and natural.
+  agent: correspondence_writer
+  output_file: output/cover_letter.md
+  markdown: false
+
+recruiter_email_task:
+  description: >
+    Draft a concise recruiter email based on the final resume and cover letter.
+
+    Rules:
+    1. 3-5 sentence body, specific and human.
+    2. No placeholders.
+    3. No unsupported claims.
+    4. Subject line first: "Subject: ..."
+    5. Mention attachment only if phrased conditionally (e.g., "I've attached my resume").
+    6. Never use bracketed fictitious names or salutations (e.g. [Recruiter's Name], [Hiring Manager]);
+       use a neutral greeting ("Hello," or "Hi there,") instead.
+  expected_output: >
+    Plain text email with first line as subject and a short body. No markdown fences.
+  agent: correspondence_writer
+  output_file: output/recruiter_email.txt
+  markdown: false
